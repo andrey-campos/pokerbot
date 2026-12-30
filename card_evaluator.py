@@ -1,4 +1,5 @@
-import random
+import random, math
+from itertools import combinations
 from collections import Counter, namedtuple
 
 # Make card data structure as named tuple
@@ -34,10 +35,11 @@ class CardDeck:
     def checkDeal(self, dealt_cards) -> None:
         # Show hole cards
         for card in dealt_cards:
-            print(f"Hole suit: {card.suit}, Hole rank: {card.rank}")
+            print(f"suit: {card.suit}, rank: {card.rank}")
 
-# evaluates a 5 card board
-def five_card_evaluator(board):  
+# evaluates a 5 card board -> returns a tuple telling us hand rank and then
+# the 6 cards specific rank
+def five_card_evaluator(board) -> tuple:  
     is_straight = False
     is_flush = False
 
@@ -101,11 +103,87 @@ def five_card_evaluator(board):
     # 0th hand: high Card
     return(0, *ordered_ranks)
 
+# returns a tuple of the best 5-card combo of community + board cards
+def seven_card_evaluator(board, hole) -> tuple:
+    # add all cards to a seven card board
+
+    seven_card_board = board + hole
+
+    # all possible 5 card combinations with our hole + board
+    hands = [five_card_evaluator(five_card_hand) for five_card_hand in 
+               combinations(seven_card_board, 5)]
+
+    # return best hand 
+    best_hand = max(hands)
+    return best_hand
+
+# inferior equity calculator which includes randomness from MC
+def mc_equity_calc(board, hero_hole, iters=10000) -> float: 
+    # generate a new deck and remove board and hero_hole cards
+    deck = CardDeck()
+    deck = [card for card in deck if card not in hero_hole + board]
+
+    hero_wins = 0 
+    ties = 0 
+
+    # your hand to be comapred against opponent 
+    hero_score = seven_card_evaluator(board, hero_hole)
+
+    for _ in range(iters):
+        # randomly sample without replacement opponent hole cards
+        opponent_hole = random.sample(deck, 2)
+        opponent_score = seven_card_evaluator(board, opponent_hole)
+
+        if hero_score > opponent_score: 
+            hero_wins += 1
+        elif hero_score == opponent_score:
+            ties += 1
+
+    equity = (hero_wins + (0.5 * ties)) / iters
+    return equity 
+
+# exact equity calc 
+def exact_equity_calc(board, hero_hole) -> float:
+    # generate a new deck and remove board and hero_hole cards
+    deck = CardDeck()
+    deck = [card for card in deck if card not in hero_hole + board]
+
+    hero_wins = 0 
+    ties = 0 
+
+    # your hand to be compared against opponent 
+    hero_score = seven_card_evaluator(board, hero_hole)
+
+    # pass in all combinations of possible opponent hands
+    for opponent_hole in combinations(deck, 2):
+        opponent_score = seven_card_evaluator(board, list(opponent_hole))
+
+        if hero_score > opponent_score: 
+            hero_wins += 1
+        elif hero_score == opponent_score:
+            ties += 1
+    # calculate the average by number of possible combinations made from opp's hand
+    equity = (hero_wins + (0.5 * ties)) / math.comb(len(deck), 2)
+    return equity 
+
 
 
 # create instance of deck of cards
 deck = CardDeck()
 hole = deck.deal(2)
 board = deck.deal(5)
+
+# quick test-run of the program
+print(f"--Check the Hole Cards--")
 deck.checkDeal(hole)
-print(five_card_evaluator(board))
+
+print(f"--Checking the Board Cards--")
+deck.checkDeal(board)
+
+print(f"Board rank: {five_card_evaluator(board)}")
+
+print(f"Board+Community, Best possible hand: {seven_card_evaluator(board, hole)}")
+
+print(f"Check monte carlo hand equity: {mc_equity_calc(board, hole)}")
+
+print(f"Check exact hand equity: {exact_equity_calc(board, hole)}")
