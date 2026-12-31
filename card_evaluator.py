@@ -118,21 +118,21 @@ def seven_card_evaluator(board, hole) -> tuple:
     return best_hand
 
 # inferior equity calculator which includes randomness from MC
-def mc_equity_calc(board, hero_hole, iters=10000) -> float: 
-    # generate a new deck and remove board and hero_hole cards
+def mc_equity_calc(board, hero_hand, iters=10000) -> float: 
+    # generate a new deck and remove board and hero_hand cards
     deck = CardDeck()
-    deck = [card for card in deck if card not in hero_hole + board]
+    deck = [card for card in deck if card not in hero_hand + board]
 
     hero_wins = 0 
     ties = 0 
 
     # your hand to be comapred against opponent 
-    hero_score = seven_card_evaluator(board, hero_hole)
+    hero_score = seven_card_evaluator(board, hero_hand)
 
     for _ in range(iters):
         # randomly sample without replacement opponent hole cards
-        opponent_hole = random.sample(deck, 2)
-        opponent_score = seven_card_evaluator(board, opponent_hole)
+        opponent_hand = random.sample(deck, 2)
+        opponent_score = seven_card_evaluator(board, opponent_hand)
 
         if hero_score > opponent_score: 
             hero_wins += 1
@@ -143,20 +143,20 @@ def mc_equity_calc(board, hero_hole, iters=10000) -> float:
     return equity 
 
 # exact equity calc 
-def exact_equity_calc(board, hero_hole) -> float:
-    # generate a new deck and remove board and hero_hole cards
+def exact_equity_calc(board, hero_hand) -> float:
+    # generate a new deck and remove board and hero_hand cards
     deck = CardDeck()
-    deck = [card for card in deck if card not in hero_hole + board]
+    deck = [card for card in deck if card not in hero_hand + board]
 
     hero_wins = 0 
     ties = 0 
 
     # your hand to be compared against opponent 
-    hero_score = seven_card_evaluator(board, hero_hole)
+    hero_score = seven_card_evaluator(board, hero_hand)
 
     # pass in all combinations of possible opponent hands
-    for opponent_hole in combinations(deck, 2):
-        opponent_score = seven_card_evaluator(board, list(opponent_hole))
+    for opponent_hand in combinations(deck, 2):
+        opponent_score = seven_card_evaluator(board, list(opponent_hand))
 
         if hero_score > opponent_score: 
             hero_wins += 1
@@ -165,6 +165,41 @@ def exact_equity_calc(board, hero_hole) -> float:
     # calculate the average by number of possible combinations made from opp's hand
     equity = (hero_wins + (0.5 * ties)) / math.comb(len(deck), 2)
     return equity 
+
+# generates a random board for number of iters to determine a hand v hand equity
+def mc_hand_v_hand(hero_hand, opponent_hand, iters=10000, reveal_stats=False) -> tuple[float, float]: 
+    # get rid of both hands in deck
+    deck = CardDeck()
+    deck = [card for card in deck if card not in hero_hand + opponent_hand]
+
+    hero_wins = 0 
+    ties = 0 
+
+    # generate iter number of boards and run hand v hand
+    for _ in range(iters):
+        board = random.sample(deck, 5)
+        hero_score = seven_card_evaluator(board, hero_hand)
+        opponent_score = seven_card_evaluator(board, opponent_hand)
+
+        if hero_score > opponent_score:
+            hero_wins += 1
+        elif hero_score == opponent_score:
+            ties += 1
+
+    hero_equity = (hero_wins + 0.5 * ties) / iters
+    opponent_equity = 1 - hero_equity
+
+    if reveal_stats:
+        print(f"--The Hero Hand is: {hero_hand}--")
+        print(f"--The Opponent Hand is: {opponent_hand}--")
+        print(f"Hero hand has {hero_equity:.2%} chance of winning")
+        print(f"Opponent hand has {opponent_equity:.2%} chance of winning")
+
+
+        
+    return hero_equity, opponent_equity
+
+
 
 
 
@@ -187,3 +222,9 @@ print(f"Board+Community, Best possible hand: {seven_card_evaluator(board, hole)}
 print(f"Check monte carlo hand equity: {mc_equity_calc(board, hole)}")
 
 print(f"Check exact hand equity: {exact_equity_calc(board, hole)}")
+
+# Pocket Aces v Pocket Kings test: (known. to be 82/18)
+hero_hand = [Card(rank=14, suit="spades"), Card(rank=14, suit="diamonds")]
+opponent_hand = [Card(rank=13, suit="spades"), Card(rank=13, suit="diamonds")]
+
+print(f"Check MC calculating hand v hand: {mc_hand_v_hand(hero_hand, opponent_hand, reveal_stats=True)}")
